@@ -246,7 +246,7 @@ export default async function HomePage() {
             <div>
               <h2 className="section-title text-black">Últimas votações</h2>
               <p className="mt-1 text-[15px] text-zinc-500">
-                Com fonte oficial. Em expansão.
+                Com fonte oficial. Lista parcial — em expansão.
               </p>
             </div>
             <Link href="/votacoes" className="text-sm font-semibold text-black hover:underline">

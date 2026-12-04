@@ -21,9 +21,9 @@ export default async function VotacoesPage() {
         <div>
           <h1 className="text-4xl font-bold tracking-tight text-black md:text-5xl">Votações</h1>
           <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-zinc-500">
-            Todas as votações em plenário com fonte oficial — incluindo extracções automáticas de
-            notícias e Diários da Assembleia Nacional. Em Angola o registo costuma trazer totais; a
-            posição partido a partido só aparece quando a fonte a indica.{" "}
+            Votações em plenário com fonte oficial citável. Esta lista ainda é parcial e está a
+            crescer: em Angola não há (ainda) um feed aberto completo. O registo costuma trazer
+            totais; a posição partido a partido só aparece quando a fonte a indica.{" "}
             <Link href="/arquivo" className="underline decoration-zinc-300 underline-offset-2 hover:text-black">
               arquivo oficial
             </Link>

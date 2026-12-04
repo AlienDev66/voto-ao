@@ -9,9 +9,30 @@ const ALLOWED = new Set([
 
 const memo = new Map<string, Buffer>();
 const MEMO_MAX = 400;
+const hits = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT = 60; // por IP / minuto
+
+function rateLimited(ip: string) {
+  const now = Date.now();
+  const row = hits.get(ip);
+  if (!row || row.resetAt < now) {
+    hits.set(ip, { count: 1, resetAt: now + 60_000 });
+    return false;
+  }
+  row.count += 1;
+  return row.count > RATE_LIMIT;
+}
 
 /** Resize-only proxy. Keeps original studio backgrounds intact. */
 export async function GET(req: NextRequest) {
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip") ||
+    "unknown";
+  if (rateLimited(ip)) {
+    return NextResponse.json({ error: "rate limited" }, { status: 429 });
+  }
+
   const raw = req.nextUrl.searchParams.get("url");
   const size = Math.min(320, Math.max(48, Number(req.nextUrl.searchParams.get("size") || 160)));
 

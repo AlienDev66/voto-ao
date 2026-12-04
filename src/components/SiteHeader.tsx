@@ -31,8 +31,9 @@ const menuItems = [
   { href: "/orcamento", label: "Orçamento", desc: "Números na tua vida" },
   { href: "/execucao", label: "Execução", desc: "O dinheiro saiu do papel?" },
   { href: "/lacunas", label: "Lacunas", desc: "O que o Estado ainda não publica" },
-  { href: "/arquivo", label: "Arquivo oficial", desc: "PDFs e notícias ingeridos automaticamente" },
-  { href: "/jogo", label: "Jogo diário", desc: "Adivinha como votou cada partido" },
+  { href: "/arquivo", label: "Arquivo oficial", desc: "Fontes descobertas e extracções em revisão" },
+  { href: "/metodologia", label: "Metodologia", desc: "O que cobrimos — e o que ainda não" },
+  { href: "/jogo", label: "Jogo", desc: "Adivinha como votou cada partido (em construção)" },
 ];
 
 export function SiteHeader() {

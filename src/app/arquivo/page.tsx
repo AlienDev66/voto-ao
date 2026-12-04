@@ -9,11 +9,12 @@ export default async function ArquivoPage() {
   const [documents, extractions, runs] = await Promise.all([
     prisma.sourceDocument.findMany({ orderBy: { updatedAt: "desc" }, take: 100 }),
     prisma.voteExtraction.findMany({
+      where: { status: { in: ["needs_review", "published"] } },
       orderBy: [{ status: "asc" }, { confidence: "desc" }],
       take: 100,
       include: { document: true },
     }),
-    prisma.ingestRun.findMany({ orderBy: { startedAt: "desc" }, take: 5 }),
+    prisma.ingestRun.findMany({ orderBy: { startedAt: "desc" }, take: 1 }),
   ]);
 
   const published = extractions.filter((e) => e.status === "published").length;
@@ -23,39 +24,41 @@ export default async function ArquivoPage() {
     <div className="light-section min-h-full">
       <div className="mx-auto max-w-[1200px] space-y-10 px-4 py-10 lg:px-6 lg:py-12">
         <div>
-          <p className="text-sm font-medium text-zinc-500">Pipeline de ingestão</p>
+          <p className="text-sm font-medium text-zinc-500">Transparência de fontes</p>
           <h1 className="mt-1 text-4xl font-bold tracking-tight text-black md:text-5xl">
             Arquivo oficial
           </h1>
           <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-zinc-500">
-            Documentos e notícias da Assembleia Nacional descobertos automaticamente, com extracção
-            de votações. Só entram em{" "}
+            Documentos e notícias da Assembleia Nacional descobertos pelo VotoAO. Em Angola{" "}
+            <strong className="font-semibold text-zinc-700">não existe ainda um feed aberto</strong>{" "}
+            equivalente ao português: isto é melhor esforço a partir de páginas e PDFs oficiais.
+            Candidatos a votação ficam em revisão antes de entrar em{" "}
             <Link href="/votacoes" className="underline underline-offset-2 hover:text-black">
               Votações
-            </Link>{" "}
-            com fonte citável. Ver{" "}
+            </Link>
+            . Ver{" "}
             <Link href="/metodologia" className="underline underline-offset-2 hover:text-black">
               metodologia
             </Link>
             .
           </p>
           <div className="mt-5 flex flex-wrap gap-4 text-sm font-semibold text-black">
-            <span>{documents.length} documentos</span>
-            <span>{extractions.length} extracções</span>
-            <span>{published} publicadas</span>
-            <span>{review} em revisão</span>
+            <span>{documents.length} documentos listados</span>
+            <span>{published} extracções publicadas</span>
+            <span>{review} em revisão humana</span>
           </div>
         </div>
 
         {runs[0] && (
           <div className="rounded-2xl border border-zinc-200 bg-white px-5 py-4 text-sm text-zinc-600">
-            Última corrida:{" "}
+            Última sincronização automática:{" "}
             <span className="font-medium text-black">
-              {runs[0].ok ? "OK" : "falhou"} · {runs[0].startedAt.toLocaleString("pt-AO")}
+              {runs[0].ok ? "concluída" : "falhou"} ·{" "}
+              {runs[0].startedAt.toLocaleString("pt-AO")}
             </span>
-            {runs[0].statsJson && (
-              <span className="mt-1 block font-mono text-xs text-zinc-400">{runs[0].statsJson}</span>
-            )}
+            <span className="mt-1 block text-zinc-500">
+              O job diário só arquiva e extrai candidatos. Não publica sozinho.
+            </span>
           </div>
         )}
 
@@ -63,7 +66,8 @@ export default async function ArquivoPage() {
           <h2 className="text-2xl font-bold text-black">Extracções de votações</h2>
           {extractions.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-zinc-200 bg-zinc-50 p-6 text-zinc-500">
-              Ainda sem extracções. Corre <code className="text-black">pnpm ingest</code>.
+              Ainda sem extracções. A sincronização diária começa a encher esta lista a partir das
+              notícias do Parlamento.
             </p>
           ) : (
             <div className="grid gap-3">
@@ -74,10 +78,11 @@ export default async function ArquivoPage() {
                 >
                   <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wide">
                     <StatusPill status={ex.status} />
-                    <span className="text-zinc-400">confiança {(ex.confidence * 100).toFixed(0)}%</span>
                     {ex.stage && <span className="text-zinc-400">{ex.stage}</span>}
                   </div>
-                  <h3 className="mt-2 text-lg font-semibold text-black">{ex.plainTitle || ex.title}</h3>
+                  <h3 className="mt-2 text-lg font-semibold text-black">
+                    {ex.plainTitle || ex.title}
+                  </h3>
                   <p className="mt-1 text-sm text-zinc-500">
                     {ex.votesFor ?? "?"} a favor · {ex.votesAgainst ?? "?"} contra ·{" "}
                     {ex.abstentions ?? "?"} abstenções
@@ -113,22 +118,30 @@ export default async function ArquivoPage() {
                 </tr>
               </thead>
               <tbody>
-                {documents.map((d) => (
-                  <tr key={d.id} className="border-b border-zinc-50 last:border-0">
-                    <td className="px-4 py-3">
-                      <a
-                        href={d.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-medium text-black underline-offset-2 hover:underline"
-                      >
-                        {d.title || d.url}
-                      </a>
+                {documents.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} className="px-4 py-6 text-zinc-500">
+                      Ainda sem documentos sincronizados.
                     </td>
-                    <td className="px-4 py-3 text-zinc-500">{d.kind}</td>
-                    <td className="px-4 py-3 text-zinc-500">{d.status}</td>
                   </tr>
-                ))}
+                ) : (
+                  documents.map((d) => (
+                    <tr key={d.id} className="border-b border-zinc-50 last:border-0">
+                      <td className="px-4 py-3">
+                        <a
+                          href={d.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-medium text-black underline-offset-2 hover:underline"
+                        >
+                          {d.title || d.url}
+                        </a>
+                      </td>
+                      <td className="px-4 py-3 text-zinc-500">{d.kind}</td>
+                      <td className="px-4 py-3 text-zinc-500">{labelStatus(d.status)}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -136,6 +149,16 @@ export default async function ArquivoPage() {
       </div>
     </div>
   );
+}
+
+function labelStatus(status: string) {
+  const map: Record<string, string> = {
+    discovered: "descoberta",
+    fetched: "arquivada",
+    parsed: "analisada",
+    failed: "falhou",
+  };
+  return map[status] || status;
 }
 
 function StatusPill({ status }: { status: string }) {

@@ -1,0 +1,226 @@
+import { createHash } from "node:crypto";
+import { prisma } from "@/lib/prisma";
+import { extractVotesFromText, stripHtml } from "@/lib/ingest/extract-votes";
+
+const API =
+  "https://parlamento.ao/api/core/v1/publics/noticias";
+const PUBLIC_BASE = "https://parlamento.ao/Noticia_";
+
+export type SyncNoticiasResult = {
+  ok: boolean;
+  probed: number;
+  fetched: number;
+  failed: number;
+  extractions: number;
+  maxId: number;
+  sampleUrls: string[];
+  error?: string;
+};
+
+type ApiNewsItem = {
+  id: number;
+  p?: string;
+  context?: string;
+  destaque?: string;
+  dataEvento?: string | null;
+  updated_at?: string;
+  created_at?: string;
+};
+
+/**
+ * Sincroniza notícias recentes via API pública da Assembleia Nacional.
+ * Nunca publica votações automaticamente — só cria extracções em revisão.
+ *
+ * Fonte: GET /api/core/v1/publics/noticias (JSON). As páginas HTML do portal
+ * são SPA e não servem o artigo sem JavaScript.
+ */
+export async function syncRecentNoticias(options?: {
+  pages?: number;
+  perPage?: number;
+  budgetMs?: number;
+}): Promise<SyncNoticiasResult> {
+  const pages = options?.pages ?? 3;
+  const perPage = options?.perPage ?? 10;
+  const budgetMs = options?.budgetMs ?? 50_000;
+  const startedAt = Date.now();
+
+  const run = await prisma.ingestRun.create({ data: {} });
+  const sampleUrls: string[] = [];
+  let probed = 0;
+  let fetched = 0;
+  let failed = 0;
+  let extractions = 0;
+  let maxId = 0;
+
+  try {
+    for (let page = 1; page <= pages; page++) {
+      if (Date.now() - startedAt > budgetMs) break;
+
+      const items = await fetchNewsPage(page, perPage);
+      if (!items.length) break;
+
+      for (const item of items) {
+        if (Date.now() - startedAt > budgetMs) break;
+        probed++;
+        try {
+          const result = await upsertNewsItem(item);
+          if (result) {
+            fetched++;
+            extractions += result.extractions;
+            sampleUrls.push(result.url);
+            if (item.id > maxId) maxId = item.id;
+          } else {
+            failed++;
+          }
+        } catch {
+          failed++;
+        }
+      }
+    }
+
+    const stats = {
+      kind: "sync-noticias-api",
+      source: API,
+      probed,
+      fetched,
+      failed,
+      extractions,
+      maxId,
+      publish: "skipped_review_only",
+    };
+
+    await prisma.ingestRun.update({
+      where: { id: run.id },
+      data: {
+        finishedAt: new Date(),
+        ok: true,
+        statsJson: JSON.stringify(stats),
+      },
+    });
+
+    return {
+      ok: true,
+      probed,
+      fetched,
+      failed,
+      extractions,
+      maxId,
+      sampleUrls: sampleUrls.slice(0, 8),
+    };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    await prisma.ingestRun.update({
+      where: { id: run.id },
+      data: {
+        finishedAt: new Date(),
+        ok: false,
+        error: message,
+        statsJson: JSON.stringify({ probed, fetched, failed, extractions, maxId }),
+      },
+    });
+    return {
+      ok: false,
+      probed,
+      fetched,
+      failed,
+      extractions,
+      maxId,
+      sampleUrls,
+      error: message,
+    };
+  }
+}
+
+async function fetchNewsPage(page: number, perPage: number): Promise<ApiNewsItem[]> {
+  const params = new URLSearchParams({
+    locale: "pt",
+    sort: "id",
+    direction: "desc",
+    page: String(page),
+    per_page: String(perPage),
+  });
+  const res = await fetch(`${API}?${params}`, {
+    headers: { Accept: "application/json", "user-agent": "VotoAO/1.0 (+https://www.votoao.com)" },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`API noticias HTTP ${res.status}`);
+  const json = (await res.json()) as { data?: ApiNewsItem[] };
+  return Array.isArray(json.data) ? json.data : [];
+}
+
+async function upsertNewsItem(item: ApiNewsItem) {
+  const url = `${PUBLIC_BASE}${item.id}`;
+  const title =
+    cleanTitle(item.destaque) ||
+    cleanTitle(item.context) ||
+    `Notícia ${item.id}`;
+  const html = item.p || "";
+  const text = stripHtml(html).slice(0, 200_000);
+  if (text.length < 80) return null;
+
+  const hash = createHash("sha256").update(html || text).digest("hex");
+  const eventDate = item.dataEvento ? new Date(item.dataEvento) : null;
+
+  const doc = await prisma.sourceDocument.upsert({
+    where: { url },
+    create: {
+      url,
+      title: title.slice(0, 240),
+      kind: "noticia",
+      publishedAt: eventDate && !Number.isNaN(eventDate.getTime()) ? eventDate : null,
+      fetchedAt: new Date(),
+      contentHash: hash,
+      mimeType: "text/html",
+      textExtract: text,
+      status: "fetched",
+    },
+    update: {
+      title: title.slice(0, 240),
+      publishedAt: eventDate && !Number.isNaN(eventDate.getTime()) ? eventDate : undefined,
+      fetchedAt: new Date(),
+      contentHash: hash,
+      mimeType: "text/html",
+      textExtract: text,
+      status: "fetched",
+      parseError: null,
+    },
+  });
+
+  const candidates = extractVotesFromText(text, { url, title });
+  await prisma.voteExtraction.deleteMany({
+    where: { documentId: doc.id, status: "needs_review", voteId: null },
+  });
+
+  let created = 0;
+  for (const ex of candidates) {
+    await prisma.voteExtraction.create({
+      data: {
+        documentId: doc.id,
+        title: ex.title,
+        plainTitle: ex.plainTitle,
+        date: ex.date ? new Date(ex.date) : eventDate,
+        stage: ex.stage,
+        votesFor: ex.votesFor,
+        votesAgainst: ex.votesAgainst,
+        abstentions: ex.abstentions,
+        result: ex.result,
+        confidence: ex.confidence,
+        status: "needs_review",
+        rawSnippet: ex.rawSnippet,
+      },
+    });
+    created++;
+  }
+
+  await prisma.sourceDocument.update({
+    where: { id: doc.id },
+    data: { status: "parsed" },
+  });
+
+  return { url, extractions: created };
+}
+
+function cleanTitle(raw?: string | null) {
+  if (!raw) return "";
+  return stripHtml(raw).replace(/\s+/g, " ").trim();
+}

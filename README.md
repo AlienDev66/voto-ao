@@ -18,8 +18,20 @@ Abre [http://localhost:3000](http://localhost:3000).
 ## Stack
 
 - Next.js (App Router) + TypeScript + Tailwind
-- SQLite + Prisma
+- PostgreSQL (Neon) + Prisma
+- Deploy: Vercel (`www.votoao.com`)
 - Seed a partir de listas oficiais da Assembleia Nacional
+- Analytics: Vercel Web Analytics + Speed Insights
+
+## Actualização automática (honesta)
+
+Em Angola **não há feed aberto** equivalente ao da Assembleia da República PT.
+
+1. **Cron Vercel** (`/api/cron/ingest`, 1×/dia) — lê a API pública JSON `parlamento.ao/api/core/v1/publics/noticias`, arquiva texto e cria extracções `needs_review`. (As páginas HTML do portal são SPA e não têm o artigo no HTML estático.)
+2. **GitHub Actions** (`.github/workflows/ingest.yml`) — pipeline completo `crawl → fetch → parse` **sem** publish automático (útil para PDFs/Diários e arquivo local).
+3. **Publicação** — humana (`pnpm ingest:publish` / revisão no `/arquivo`). Nunca auto-publicamos votos.
+
+Requer `CRON_SECRET` na Vercel e `DATABASE_URL` (+ `DATABASE_URL_UNPOOLED`) nos secrets do GitHub.
 
 ## Fontes oficiais
 
