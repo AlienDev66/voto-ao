@@ -268,12 +268,14 @@ export default function OrcamentoPage() {
             <p className="font-semibold text-black">Ano passado ({OGE_2026.yearLabel})</p>
             <p className="mt-1">
               Já aprovado ({OGE_2026.lawLabel}), cerca de {OGE_2026.amountLabel}.{" "}
-              <Link
-                href={`/propostas/${OGE_2026.relatedVoteSlug}`}
+              <a
+                href={OGE_2026.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
                 className="font-medium text-black underline underline-offset-2"
               >
-                Ver a votação final →
-              </Link>
+                Fonte no Parlamento →
+              </a>
             </p>
           </div>
 
