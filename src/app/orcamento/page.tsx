@@ -99,6 +99,16 @@ export default function OrcamentoPage() {
             <h2 className="text-xl font-bold text-black">Em uma frase</h2>
             <p className="text-[15px] leading-relaxed text-zinc-600">{OGE.amountPlain}</p>
             <p className="text-xs text-zinc-400">Valor exacto da proposta: {OGE.amountExact}</p>
+            {OGE.relatedVoteSlug ? (
+              <p className="pt-1 text-sm">
+                <Link
+                  href={`/propostas/${OGE.relatedVoteSlug}`}
+                  className="font-medium text-black underline underline-offset-2"
+                >
+                  Ver a votação na generalidade →
+                </Link>
+              </p>
+            ) : null}
           </div>
 
           {/* VIDA CONCRETA */}

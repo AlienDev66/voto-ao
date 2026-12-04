@@ -48,7 +48,7 @@ export async function syncRecentNoticias(options?: {
   const perPage = options?.perPage ?? 10;
   const budgetMs = options?.budgetMs ?? 50_000;
   const autoPublish = options?.autoPublish ?? true;
-  const minConfidence = options?.minConfidence ?? 0.68;
+  const minConfidence = options?.minConfidence ?? 0.72;
   const startedAt = Date.now();
 
   const run = await prisma.ingestRun.create({ data: {} });
@@ -178,13 +178,18 @@ async function fetchNewsPage(page: number, perPage: number): Promise<ApiNewsItem
 
 async function upsertNewsItem(item: ApiNewsItem) {
   const url = `${PUBLIC_BASE}${item.id}`;
-  const title =
-    cleanTitle(item.destaque) ||
+  const headline =
     cleanTitle(item.context) ||
+    cleanTitle(item.destaque) ||
     `Notícia ${item.id}`;
   const html = item.p || "";
   const text = stripHtml(html).slice(0, 200_000);
   if (text.length < 80) return null;
+  // Prefer short headline (context) over long lead paragraph (destaque).
+  const title =
+    headline.length <= 160
+      ? headline
+      : cleanTitle(item.context) || headline.slice(0, 160);
 
   const hash = createHash("sha256").update(html || text).digest("hex");
   const eventDate = item.dataEvento ? new Date(item.dataEvento) : null;

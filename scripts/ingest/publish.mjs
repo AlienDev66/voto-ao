@@ -19,7 +19,7 @@ function arg(name, fallback = null) {
 }
 
 async function main() {
-  const minConfidence = Number(arg("min-confidence", "0.68"));
+  const minConfidence = Number(arg("min-confidence", "0.72"));
   const onlyIds = arg("ids");
   const force = process.argv.includes("--force");
 

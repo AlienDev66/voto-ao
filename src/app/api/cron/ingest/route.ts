@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     {
       ...result,
       note:
-        "Notícias sincronizadas; extracções com confiança >= 0.68 publicam automaticamente em /votacoes. Posições partido a partido ficam 'desconhecido' quando a fonte não as indica.",
+        "Notícias sincronizadas; extracções com confiança >= 0.72 e gates de qualidade (totais, resultado, título) publicam automaticamente em /votacoes. Posições partido a partido ficam 'desconhecido' quando a fonte não as indica.",
     },
     { status: result.ok ? 200 : 500 },
   );

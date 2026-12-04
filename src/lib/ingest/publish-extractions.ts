@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { cleanProposalTitle, simplifyTitle } from "@/lib/ingest/extract-votes";
 
 export type PublishResult = {
   scanned: number;
@@ -6,6 +7,8 @@ export type PublishResult = {
   skipped: number;
   slugs: string[];
 };
+
+const MAX_SEATS = 220;
 
 function slugify(input: string) {
   return String(input)
@@ -25,6 +28,44 @@ function labelFor(kind: string) {
   return "Assembleia Nacional";
 }
 
+function qualityGate(input: {
+  votesFor: number;
+  votesAgainst: number;
+  abstentions: number;
+  result: string;
+  title: string;
+  stage: string | null;
+}) {
+  const total = input.votesFor + input.votesAgainst + input.abstentions;
+  if (total <= 0 || total > MAX_SEATS) return "tally_out_of_range";
+  if (
+    input.votesFor > MAX_SEATS ||
+    input.votesAgainst > MAX_SEATS ||
+    input.abstentions > MAX_SEATS
+  ) {
+    return "tally_out_of_range";
+  }
+  if (input.result === "aprovada" && input.votesFor < input.votesAgainst) {
+    return "result_mismatch";
+  }
+  if (input.result === "rejeitada" && input.votesAgainst < input.votesFor) {
+    return "result_mismatch";
+  }
+  const title = input.title.trim();
+  if (title.length < 12) return "title_too_short";
+  if (/com \d+ votos a favor|em sessão plenária realizada|levantem a mão/i.test(title)) {
+    return "title_noisy";
+  }
+  // Plenário com quórum minúsculo costuma ser parse errado (excepto especialidade/comissão).
+  if (
+    total < 25 &&
+    !/especialidade|comissão/i.test(`${input.stage || ""} ${title}`)
+  ) {
+    return "plenary_too_small";
+  }
+  return null;
+}
+
 /**
  * Publica extracções em revisão que passam o limiar de qualidade.
  * Posições partido a partido ficam "desconhecido" quando a fonte não as indica.
@@ -33,7 +74,7 @@ export async function publishPendingExtractions(options?: {
   minConfidence?: number;
   ids?: string[];
 }): Promise<PublishResult> {
-  const minConfidence = options?.minConfidence ?? 0.68;
+  const minConfidence = options?.minConfidence ?? 0.72;
   const where: {
     status: string;
     voteId: null;
@@ -70,22 +111,54 @@ export async function publishPendingExtractions(options?: {
     const abstentions = ex.abstentions ?? 0;
     const result =
       ex.result || (ex.votesFor >= ex.votesAgainst ? "aprovada" : "rejeitada");
-    const date = ex.date || ex.document.publishedAt || new Date();
-    const baseSlug = slugify(ex.plainTitle || ex.title) || `votacao-${ex.id.slice(0, 8)}`;
+    const plainTitle = simplifyTitle(ex.plainTitle || ex.title).slice(0, 140);
+    const officialTitle = cleanProposalTitle(ex.title || plainTitle).slice(0, 240);
+    const gate = qualityGate({
+      votesFor: ex.votesFor,
+      votesAgainst: ex.votesAgainst,
+      abstentions,
+      result,
+      title: plainTitle,
+      stage: ex.stage,
+    });
+    if (gate) {
+      skipped++;
+      continue;
+    }
 
-    const duplicate = await prisma.proposal.findFirst({
+    const date = ex.date || ex.document.publishedAt || new Date();
+    const baseSlug = slugify(plainTitle) || `votacao-${ex.id.slice(0, 8)}`;
+
+    const duplicateByUrl = await prisma.proposal.findFirst({
+      where: { sourceUrl: ex.document.url },
+      include: { votes: true },
+    });
+    if (duplicateByUrl) {
+      const sameTally = duplicateByUrl.votes.some(
+        (v) =>
+          v.votesFor === ex.votesFor &&
+          v.votesAgainst === ex.votesAgainst &&
+          (v.abstentions ?? 0) === abstentions,
+      );
+      if (sameTally || duplicateByUrl.votes.length === 1) {
+        await prisma.voteExtraction.update({
+          where: { id: ex.id },
+          data: { status: "rejected", proposalId: duplicateByUrl.id },
+        });
+        skipped++;
+        continue;
+      }
+    }
+
+    const duplicateTitle = await prisma.proposal.findFirst({
       where: {
-        sourceUrl: ex.document.url,
-        OR: [
-          { plainTitle: ex.plainTitle || ex.title },
-          { officialTitle: ex.title },
-        ],
+        OR: [{ plainTitle }, { officialTitle }],
       },
     });
-    if (duplicate) {
+    if (duplicateTitle && duplicateTitle.sourceUrl === ex.document.url) {
       await prisma.voteExtraction.update({
         where: { id: ex.id },
-        data: { status: "rejected", proposalId: duplicate.id },
+        data: { status: "rejected", proposalId: duplicateTitle.id },
       });
       skipped++;
       continue;
@@ -100,8 +173,8 @@ export async function publishPendingExtractions(options?: {
     const proposal = await prisma.proposal.create({
       data: {
         slug,
-        officialTitle: ex.title,
-        plainTitle: ex.plainTitle || ex.title,
+        officialTitle,
+        plainTitle,
         plainSummary: ex.rawSnippet
           ? `Extraído automaticamente de fonte oficial. ${ex.rawSnippet}`
           : "Extraído automaticamente de fonte oficial da Assembleia Nacional.",
@@ -138,6 +211,9 @@ export async function publishPendingExtractions(options?: {
         status: "published",
         proposalId: proposal.id,
         voteId: vote.id,
+        title: officialTitle,
+        plainTitle,
+        result,
       },
     });
 

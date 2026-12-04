@@ -342,8 +342,9 @@ export const OGE = {
   amountLabel: "37,34 biliões Kz",
   amountExact: "37.337.334.889.249 Kz",
   amountPlain:
-    "A proposta de 2027 move cerca de 37,34 biliões de kwanzas — o mesmo valor do lado das receitas e do lado das despesas. Ainda é proposta: só vira lei depois do Parlamento e da publicação oficial.",
-  lawLabel: "Ainda é proposta (não é lei)",
+    "A proposta de 2027 move cerca de 37,34 biliões de kwanzas — o mesmo valor do lado das receitas e do lado das despesas. Já passou na generalidade (12 Nov.); a votação final global está marcada para 15 de Dezembro de 2026. Só vira lei depois da publicação oficial.",
+  lawLabel: "Ainda não é lei (falta voto final)",
+  relatedVoteSlug: "orcamento-geral-do-estado-para-o-exercicio-economico-de-2027",
   facts: [
     {
       id: "total",
@@ -359,10 +360,10 @@ export const OGE = {
       id: "ainda-proposta",
       section: "aviso",
       title: "Isto ainda pode mudar",
-      value: "1 de 5 fases",
+      value: "2 de 5 fases",
       meaning:
-        "A proposta já foi entregue ao Parlamento (30 Out.). Os deputados ainda vão debater, podem alterar números, e só depois é que vira lei.",
-      detail: "Próximo marco anunciado: debate na generalidade a 12 Nov. 2026.",
+        "Já foi entregue e aprovada na generalidade (113 a favor, 0 contra, 65 abstenções). Ainda pode ser alterada na especialidade; o voto final global está marcado para 15 Dez. 2026.",
+      detail: "Fonte: Assembleia Nacional — Notícia 72465 (12 Nov.) e 72541 (calendário).",
     },
     {
       id: "petroleo-partilha",
@@ -558,10 +559,11 @@ export const OGE = {
       key: "generalidade",
       label: "Generalidade",
       plainLabel: "2. Primeiro debate",
-      done: false,
+      done: true,
       plainDetail:
-        "Os deputados discutem e votam a ideia geral. Marco anunciado: 12 de Novembro de 2026.",
-      dateLabel: "12 Nov. 2026 (previsto)",
+        "Aprovado na generalidade a 12 de Novembro de 2026: 113 a favor, nenhum contra, 65 abstenções.",
+      dateLabel: "12 Nov. 2026",
+      sourceUrl: "https://parlamento.ao/Noticia_72465",
     },
     {
       key: "especialidade",
@@ -569,14 +571,18 @@ export const OGE = {
       plainLabel: "3. Alterações",
       done: false,
       plainDetail:
-        "Podem mudar verbas e regras, peça a peça. É aqui que os números desta página podem deixar de bater certo.",
+        "Comissões e Executivo já analisaram verbas em Novembro/Dezembro. Podem ainda mudar números antes do voto final.",
+      dateLabel: "Em curso",
     },
     {
       key: "final",
       label: "Votação final",
       plainLabel: "4. Voto final",
       done: false,
-      plainDetail: "Votação do texto completo. Se passar, segue para promulgação.",
+      plainDetail:
+        "Votação final global marcada pela Assembleia Nacional para 15 de Dezembro de 2026.",
+      dateLabel: "15 Dez. 2026 (marcado)",
+      sourceUrl: "https://parlamento.ao/Noticia_72541",
     },
     {
       key: "lei",
@@ -588,7 +594,7 @@ export const OGE = {
     },
   ] satisfies OgeStep[],
   status:
-    "Números da proposta entregue a 30/10/2026. Actualizamos os cards quando o Parlamento alterar ou aprovar o texto final.",
+    "Proposta de 37,34 biliões Kz: entregue 30/10, aprovada na generalidade 12/11 (113–0–65). Voto final global a 15/12/2026. Os cards ainda reflectem a proposta; actualizamos se o texto final mudar.",
   sourceUrl: "https://www.minfin.gov.ao/oge/proposta-oge",
   sourceLabel: "Ministério das Finanças — Proposta OGE 2027",
   secondarySourceUrl:

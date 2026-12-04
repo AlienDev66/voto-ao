@@ -27,7 +27,7 @@ Abre [http://localhost:3000](http://localhost:3000).
 
 Em Angola **não há feed aberto** equivalente ao da Assembleia da República PT.
 
-1. **Cron Vercel** (`/api/cron/ingest`, 1×/dia) — lê a API pública JSON `parlamento.ao/api/core/v1/publics/noticias`, arquiva texto, extrai votos e **publica automaticamente** extracções com confiança ≥ 0.68.
+1. **Cron Vercel** (`/api/cron/ingest`, 1×/dia) — lê a API pública JSON `parlamento.ao/api/core/v1/publics/noticias`, arquiva texto, extrai votos e **publica automaticamente** extracções com confiança ≥ 0.72 e gates de qualidade (totais ≤ 220, resultado coerente, título limpo).
 2. **GitHub Actions** (`.github/workflows/ingest.yml`) — pipeline completo `crawl → fetch → parse → publish` (PDFs/Diários + arquivo local).
 3. Posições partido a partido ficam `desconhecido` quando a fonte oficial não as indica.
 
