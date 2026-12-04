@@ -31,12 +31,12 @@ export default async function ArquivoPage() {
           <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-zinc-500">
             Documentos e notícias da Assembleia Nacional descobertos pelo VotoAO. Em Angola{" "}
             <strong className="font-semibold text-zinc-700">não existe ainda um feed aberto</strong>{" "}
-            equivalente ao português: isto é melhor esforço a partir de páginas e PDFs oficiais.
-            Candidatos a votação ficam em revisão antes de entrar em{" "}
+            equivalente ao português: usamos a API/páginas oficiais. Extracções com confiança alta
+            publicam-se automaticamente em{" "}
             <Link href="/votacoes" className="underline underline-offset-2 hover:text-black">
               Votações
             </Link>
-            . Ver{" "}
+            ; as ambíguas ficam aqui. Ver{" "}
             <Link href="/metodologia" className="underline underline-offset-2 hover:text-black">
               metodologia
             </Link>
@@ -57,7 +57,7 @@ export default async function ArquivoPage() {
               {runs[0].startedAt.toLocaleString("pt-AO")}
             </span>
             <span className="mt-1 block text-zinc-500">
-              O job diário só arquiva e extrai candidatos. Não publica sozinho.
+              O job diário arquiva, extrai e publica automaticamente as extracções elegíveis.
             </span>
           </div>
         )}

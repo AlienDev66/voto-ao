@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     {
       ...result,
       note:
-        "Extracções ficam em needs_review. Publicação humana via pnpm ingest:publish ou revisão no /arquivo.",
+        "Notícias sincronizadas; extracções com confiança >= 0.68 publicam automaticamente em /votacoes. Posições partido a partido ficam 'desconhecido' quando a fonte não as indica.",
     },
     { status: result.ok ? 200 : 500 },
   );

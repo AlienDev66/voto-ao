@@ -28,8 +28,9 @@ export default function MetodologiaPage() {
             contrário fica «desconhecido» — não inventamos.
           </li>
           <li>
-            <strong>Tempo real:</strong> não. Há sincronização diária de notícias oficiais; a
-            publicação no site exige revisão.
+            <strong>Actualização:</strong> sync diário automático das notícias oficiais. Quando a
+            extracção encontra totais de votação com confiança suficiente, a votação entra no site
+            sozinha. Posições partido a partido só aparecem se a fonte as indicar.
           </li>
         </ul>
       </section>
@@ -71,13 +72,22 @@ export default function MetodologiaPage() {
       <section className="space-y-3">
         <h2 className="text-2xl font-semibold">Como actualizamos</h2>
         <p className="leading-relaxed text-muted">
-          Todos os dias o VotoAO tenta descobrir notícias recentes em{" "}
-          <code className="text-black">parlamento.ao</code>, arquiva o texto e propõe extracções de
-          totais de votação («X a favor / Y contra / Z abstenções»).{" "}
-          <strong className="text-black">Nada disso entra sozinho em Votações</strong>: fica em
-          revisão humana. PDFs/Diários pesados ainda pedem o pipeline completo offline (
-          <code className="text-black">pnpm ingest</code>
-          ).
+          Todos os dias o VotoAO lê a API pública de notícias da Assembleia Nacional, arquiva o
+          texto e extrai totais de votação («X a favor / Y contra / Z abstenções»). Extracções com
+          confiança ≥ 0,68 publicam-se automaticamente em{" "}
+          <Link href="/votacoes" className="text-accent hover:underline">
+            Votações
+          </Link>
+          . Extracções ambíguas ficam no{" "}
+          <Link href="/arquivo" className="text-accent hover:underline">
+            arquivo
+          </Link>{" "}
+          sem entrar no site. PDFs/Diários pesados usam também o pipeline{" "}
+          <code className="text-black">pnpm ingest</code>.
+        </p>
+        <p className="leading-relaxed text-muted">
+          Limite honesto: isto não é um feed perfeito. Erros de extracção podem acontecer; a fonte
+          oficial fica sempre ligada em cada ficha.
         </p>
         <p className="leading-relaxed text-muted">
           Inspiração estrutural:{" "}

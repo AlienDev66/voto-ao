@@ -33,11 +33,17 @@ jobs:
       - name: Generate Prisma Client
         run: pnpm exec prisma generate
 
-      - name: Crawl + fetch + parse (sem publish automático)
+      - name: Crawl + fetch + parse
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
         run: pnpm ingest -- --skip-publish
+
+      - name: Auto-publish extracções elegíveis
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+        run: pnpm ingest:publish -- --min-confidence=0.68
 
       - name: Upload archive artifact
         if: always()

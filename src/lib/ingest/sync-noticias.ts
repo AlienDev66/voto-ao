@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { extractVotesFromText, stripHtml } from "@/lib/ingest/extract-votes";
+import { publishPendingExtractions } from "@/lib/ingest/publish-extractions";
 
 const API =
   "https://parlamento.ao/api/core/v1/publics/noticias";
@@ -12,8 +13,10 @@ export type SyncNoticiasResult = {
   fetched: number;
   failed: number;
   extractions: number;
+  published: number;
   maxId: number;
   sampleUrls: string[];
+  publishedSlugs: string[];
   error?: string;
 };
 
@@ -28,8 +31,8 @@ type ApiNewsItem = {
 };
 
 /**
- * Sincroniza notícias recentes via API pública da Assembleia Nacional.
- * Nunca publica votações automaticamente — só cria extracções em revisão.
+ * Sincroniza notícias recentes via API pública da Assembleia Nacional
+ * e publica automaticamente extracções com confiança >= limiar.
  *
  * Fonte: GET /api/core/v1/publics/noticias (JSON). As páginas HTML do portal
  * são SPA e não servem o artigo sem JavaScript.
@@ -38,10 +41,14 @@ export async function syncRecentNoticias(options?: {
   pages?: number;
   perPage?: number;
   budgetMs?: number;
+  autoPublish?: boolean;
+  minConfidence?: number;
 }): Promise<SyncNoticiasResult> {
   const pages = options?.pages ?? 3;
   const perPage = options?.perPage ?? 10;
   const budgetMs = options?.budgetMs ?? 50_000;
+  const autoPublish = options?.autoPublish ?? true;
+  const minConfidence = options?.minConfidence ?? 0.68;
   const startedAt = Date.now();
 
   const run = await prisma.ingestRun.create({ data: {} });
@@ -50,6 +57,8 @@ export async function syncRecentNoticias(options?: {
   let fetched = 0;
   let failed = 0;
   let extractions = 0;
+  let published = 0;
+  let publishedSlugs: string[] = [];
   let maxId = 0;
 
   try {
@@ -78,6 +87,12 @@ export async function syncRecentNoticias(options?: {
       }
     }
 
+    if (autoPublish) {
+      const pub = await publishPendingExtractions({ minConfidence });
+      published = pub.published;
+      publishedSlugs = pub.slugs;
+    }
+
     const stats = {
       kind: "sync-noticias-api",
       source: API,
@@ -85,8 +100,10 @@ export async function syncRecentNoticias(options?: {
       fetched,
       failed,
       extractions,
+      published,
       maxId,
-      publish: "skipped_review_only",
+      publish: autoPublish ? "auto" : "manual",
+      minConfidence,
     };
 
     await prisma.ingestRun.update({
@@ -104,8 +121,10 @@ export async function syncRecentNoticias(options?: {
       fetched,
       failed,
       extractions,
+      published,
       maxId,
       sampleUrls: sampleUrls.slice(0, 8),
+      publishedSlugs,
     };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
@@ -115,7 +134,14 @@ export async function syncRecentNoticias(options?: {
         finishedAt: new Date(),
         ok: false,
         error: message,
-        statsJson: JSON.stringify({ probed, fetched, failed, extractions, maxId }),
+        statsJson: JSON.stringify({
+          probed,
+          fetched,
+          failed,
+          extractions,
+          published,
+          maxId,
+        }),
       },
     });
     return {
@@ -124,8 +150,10 @@ export async function syncRecentNoticias(options?: {
       fetched,
       failed,
       extractions,
+      published,
       maxId,
       sampleUrls,
+      publishedSlugs,
       error: message,
     };
   }
@@ -191,14 +219,19 @@ async function upsertNewsItem(item: ApiNewsItem) {
     where: { documentId: doc.id, status: "needs_review", voteId: null },
   });
 
+  const preferredDate =
+    eventDate && !Number.isNaN(eventDate.getTime()) ? eventDate : null;
+
   let created = 0;
   for (const ex of candidates) {
+    // Prefer API event date over regex dates (which confuse "entra em vigor em 2027").
+    const date = preferredDate || (ex.date ? new Date(ex.date) : null);
     await prisma.voteExtraction.create({
       data: {
         documentId: doc.id,
         title: ex.title,
         plainTitle: ex.plainTitle,
-        date: ex.date ? new Date(ex.date) : eventDate,
+        date,
         stage: ex.stage,
         votesFor: ex.votesFor,
         votesAgainst: ex.votesAgainst,

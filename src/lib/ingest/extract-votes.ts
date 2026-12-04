@@ -134,8 +134,12 @@ function parseCountWord(raw: string) {
 }
 
 function inferResult(snippet: string, votesFor: number, votesAgainst: number) {
-  if (/rejeit/i.test(snippet)) return "rejeitada";
-  if (/aprov/i.test(snippet) || /luz verde|aprovou/i.test(snippet)) return "aprovada";
+  // Prefer language immediately around the totals, not distant clauses in the same paragraph.
+  const local = snippet.slice(Math.max(0, snippet.length / 2 - 120), snippet.length / 2 + 120);
+  if (/aprovad[ao]|aprovou|luz verde/i.test(local) && !/rejeitad[ao]/i.test(local)) return "aprovada";
+  if (/rejeitad[ao]|rejeitou|chumb/i.test(local) && !/aprovad[ao]/i.test(local)) return "rejeitada";
+  if (/aprovad[ao]|aprovou|luz verde/i.test(snippet) && votesFor >= votesAgainst) return "aprovada";
+  if (/rejeitad[ao]|rejeitou|chumb/i.test(snippet) && votesAgainst >= votesFor) return "rejeitada";
   if (votesFor > votesAgainst) return "aprovada";
   if (votesAgainst > votesFor) return "rejeitada";
   return null;
