@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import "./globals.css";
@@ -10,6 +12,7 @@ const display = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.votoao.com"),
   title: {
     default: "VotoAO — Como votam os partidos, proposta a proposta",
     template: "%s · VotoAO",
@@ -25,6 +28,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SiteHeader />
         <div className="flex-1">{children}</div>
         <SiteFooter />
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );

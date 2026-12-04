@@ -40,6 +40,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "invalid url" }, { status: 400 });
   }
 
+  if (target.protocol !== "https:") {
+    return NextResponse.json({ error: "https required" }, { status: 403 });
+  }
+
   if (!ALLOWED.has(target.hostname)) {
     return NextResponse.json({ error: "host not allowed" }, { status: 403 });
   }
