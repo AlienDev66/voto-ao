@@ -1,11 +1,12 @@
 import { formatDate } from "@/lib/format";
-import { prisma } from "@/lib/prisma";
+import { listUpcomingAgenda } from "@/lib/agenda";
 
 export const metadata = { title: "Agenda" };
 
 export default async function AgendaPage() {
-  const items = await prisma.agendaItem.findMany({ orderBy: { date: "asc" } });
+  const items = await listUpcomingAgenda();
   const next = items[0];
+  const highlightDays = new Set(items.map((a) => a.date.getUTCDate()));
 
   return (
     <div>
@@ -25,22 +26,26 @@ export default async function AgendaPage() {
               </p>
             ) : (
               <p className="mt-4 text-[17px] leading-relaxed text-zinc-400">
-                Ainda sem convocatórias estruturadas nesta base.
+                Ainda sem convocatórias futuras nas notícias oficiais sincronizadas.
               </p>
             )}
             <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-zinc-500">
-              Segundo a agenda oficial da Assembleia Nacional. Pode mudar.
+              Extraído das notícias da Assembleia Nacional (não há feed aberto de agenda). Pode
+              mudar.
             </p>
           </div>
 
           <div className="rounded-[1.5rem] bg-[#161618] p-5 ring-1 ring-white/10">
-            <CalendarPreview highlight={next?.date ?? null} />
+            <CalendarPreview
+              focus={next?.date ?? new Date()}
+              highlightDays={highlightDays}
+            />
             <div className="mt-4 flex items-center gap-4 text-[12px] text-zinc-400">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-white" /> Plenário
+                <span className="h-2.5 w-2.5 rounded-full bg-white" /> Mês da próxima sessão
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-accent" /> Votações
+                <span className="h-2.5 w-2.5 rounded-full bg-accent" /> Dias com agenda
               </span>
             </div>
           </div>
@@ -51,8 +56,8 @@ export default async function AgendaPage() {
         <div className="mx-auto max-w-[1200px] space-y-4 px-4 py-14 lg:px-6">
           {items.length === 0 ? (
             <p className="rounded-[1.5rem] border border-zinc-200 bg-white p-6 text-zinc-500">
-              Ainda sem convocatórias estruturadas. A UI está pronta para as próximas sessões
-              oficiais.
+              Sem sessões futuras detectadas por agora. Quando a Assembleia anunciar convocatórias
+              nas notícias oficiais, aparecem aqui automaticamente.
             </p>
           ) : (
             items.map((a) => (
@@ -61,8 +66,8 @@ export default async function AgendaPage() {
                   <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">
                     {weekdayShort(a.date)}
                   </p>
-                  <p className="text-4xl font-bold tabular-nums text-black">{a.date.getDate()}</p>
-                  <p className="text-sm text-zinc-500">{monthName(a.date)}</p>
+                  <p className="text-4xl font-bold tabular-nums text-black">{a.date.getUTCDate()}</p>
+                  <p className="text-sm capitalize text-zinc-500">{monthName(a.date)}</p>
                 </div>
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">
@@ -95,23 +100,38 @@ export default async function AgendaPage() {
   );
 }
 
-function CalendarPreview({ highlight }: { highlight: Date | null }) {
+function CalendarPreview({
+  focus,
+  highlightDays,
+}: {
+  focus: Date;
+  highlightDays: Set<number>;
+}) {
+  const year = focus.getUTCFullYear();
+  const month = focus.getUTCMonth();
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  // Monday-first grid (pt-AO feel)
+  const firstWeekday = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
+  const label = focus.toLocaleDateString("pt-AO", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
   const days = ["S", "T", "Q", "Q", "S", "S", "D"];
-  const cells = Array.from({ length: 35 }, (_, i) => i - 2);
-  const highlightDay = highlight?.getDate() ?? null;
+  const cells = Array.from({ length: 42 }, (_, i) => i - firstWeekday + 1);
 
   return (
     <div>
+      <p className="mb-3 text-sm font-semibold capitalize text-white">{label}</p>
       <div className="mb-2 grid grid-cols-7 gap-1.5 text-center text-[11px] text-zinc-500">
         {days.map((d, i) => (
           <span key={`${d}-${i}`}>{d}</span>
         ))}
       </div>
       <div className="grid grid-cols-7 gap-1.5">
-        {cells.map((offset, i) => {
-          const day = offset + 1;
-          const valid = day >= 1 && day <= 30;
-          const isHighlight = valid && day === highlightDay;
+        {cells.map((day, i) => {
+          const valid = day >= 1 && day <= daysInMonth;
+          const isHighlight = valid && highlightDays.has(day);
           return (
             <span
               key={i}
@@ -134,12 +154,12 @@ function CalendarPreview({ highlight }: { highlight: Date | null }) {
 
 function weekdayShort(date: Date) {
   return date
-    .toLocaleDateString("pt-AO", { weekday: "short" })
+    .toLocaleDateString("pt-AO", { weekday: "short", timeZone: "UTC" })
     .replace(".", "")
     .slice(0, 3)
     .toUpperCase();
 }
 
 function monthName(date: Date) {
-  return date.toLocaleDateString("pt-AO", { month: "long" });
+  return date.toLocaleDateString("pt-AO", { month: "long", timeZone: "UTC" });
 }

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import { extractAgendaFromText } from "@/lib/ingest/extract-agenda";
 import { extractVotesFromText, stripHtml } from "@/lib/ingest/extract-votes";
 import { publishPendingExtractions } from "@/lib/ingest/publish-extractions";
 
@@ -14,6 +15,7 @@ export type SyncNoticiasResult = {
   failed: number;
   extractions: number;
   published: number;
+  agendaItems: number;
   maxId: number;
   sampleUrls: string[];
   publishedSlugs: string[];
@@ -58,6 +60,7 @@ export async function syncRecentNoticias(options?: {
   let failed = 0;
   let extractions = 0;
   let published = 0;
+  let agendaItems = 0;
   let publishedSlugs: string[] = [];
   let maxId = 0;
 
@@ -76,6 +79,7 @@ export async function syncRecentNoticias(options?: {
           if (result) {
             fetched++;
             extractions += result.extractions;
+            agendaItems += result.agendaItems;
             sampleUrls.push(result.url);
             if (item.id > maxId) maxId = item.id;
           } else {
@@ -101,6 +105,7 @@ export async function syncRecentNoticias(options?: {
       failed,
       extractions,
       published,
+      agendaItems,
       maxId,
       publish: autoPublish ? "auto" : "manual",
       minConfidence,
@@ -122,6 +127,7 @@ export async function syncRecentNoticias(options?: {
       failed,
       extractions,
       published,
+      agendaItems,
       maxId,
       sampleUrls: sampleUrls.slice(0, 8),
       publishedSlugs,
@@ -140,6 +146,7 @@ export async function syncRecentNoticias(options?: {
           failed,
           extractions,
           published,
+          agendaItems,
           maxId,
         }),
       },
@@ -151,6 +158,7 @@ export async function syncRecentNoticias(options?: {
       failed,
       extractions,
       published,
+      agendaItems,
       maxId,
       sampleUrls,
       publishedSlugs,
@@ -250,12 +258,31 @@ async function upsertNewsItem(item: ApiNewsItem) {
     created++;
   }
 
+  // Agenda: replace items previously derived from this same notícia.
+  const agenda = extractAgendaFromText(text, {
+    url,
+    title,
+    eventDate: preferredDate,
+  });
+  if (agenda.length) {
+    await prisma.agendaItem.deleteMany({ where: { sourceUrl: url } });
+    await prisma.agendaItem.createMany({
+      data: agenda.map((a) => ({
+        date: new Date(a.date),
+        title: a.title.slice(0, 200),
+        description: a.description.slice(0, 500),
+        sourceUrl: a.sourceUrl,
+        sourceLabel: a.sourceLabel,
+      })),
+    });
+  }
+
   await prisma.sourceDocument.update({
     where: { id: doc.id },
     data: { status: "parsed" },
   });
 
-  return { url, extractions: created };
+  return { url, extractions: created, agendaItems: agenda.length };
 }
 
 function cleanTitle(raw?: string | null) {

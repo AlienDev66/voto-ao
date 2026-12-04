@@ -3,6 +3,7 @@ import { HomeHero } from "@/components/HomeHero";
 import { SpecialBanner } from "@/components/SpecialBanner";
 import { VoteCard } from "@/components/VoteCard";
 import { VoteResultBars } from "@/components/VoteResultBars";
+import { listUpcomingAgenda } from "@/lib/agenda";
 import { formatDate } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 
@@ -17,7 +18,7 @@ export default async function HomePage() {
         positions: { include: { party: true } },
       },
     }),
-    prisma.agendaItem.findMany({ take: 1, orderBy: { date: "asc" } }),
+    listUpcomingAgenda(4),
     prisma.theme.findMany({
       orderBy: { name: "asc" },
       include: { _count: { select: { proposals: true } } },
@@ -193,7 +194,7 @@ export default async function HomePage() {
                   {nextAgenda ? weekdayShort(nextAgenda.date) : "AN"}
                 </span>
                 <span className="text-lg font-bold leading-none">
-                  {nextAgenda ? nextAgenda.date.getDate() : "—"}
+                  {nextAgenda ? nextAgenda.date.getUTCDate() : "—"}
                 </span>
               </div>
               <p className="text-lg font-bold leading-snug text-black">
@@ -335,7 +336,8 @@ export default async function HomePage() {
           </div>
           {agenda.length === 0 ? (
             <p className="rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-500">
-              Ainda sem convocatórias estruturadas nesta base. Consulta o site da Assembleia Nacional.
+              Sem sessões futuras detectadas por agora. Quando a Assembleia anunciar convocatórias,
+              aparecem aqui.
             </p>
           ) : (
             <ul className="space-y-3">
@@ -343,6 +345,9 @@ export default async function HomePage() {
                 <li key={a.id} className="soft-card px-5 py-4">
                   <p className="text-xs text-zinc-500">{formatDate(a.date)}</p>
                   <p className="font-semibold text-black">{a.title}</p>
+                  {a.description ? (
+                    <p className="mt-1 line-clamp-2 text-sm text-zinc-500">{a.description}</p>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -376,7 +381,7 @@ function initials(name: string) {
 
 function weekdayShort(date: Date) {
   return date
-    .toLocaleDateString("pt-AO", { weekday: "short" })
+    .toLocaleDateString("pt-AO", { weekday: "short", timeZone: "UTC" })
     .replace(".", "")
     .slice(0, 3)
     .toUpperCase();

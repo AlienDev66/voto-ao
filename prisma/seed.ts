@@ -220,16 +220,8 @@ async function main() {
     ],
   });
 
-  await prisma.agendaItem.create({
-    data: {
-      date: new Date("2022-09-16"),
-      title: "1.ª Reunião Constitutiva da V Legislatura",
-      description:
-        "Prestação de juramento dos deputados eleitos e aprovação da constituição da Mesa da Assembleia Nacional.",
-      sourceUrl: "https://parlamento.ao/Historia_V_Legislatura",
-      sourceLabel: "Assembleia Nacional — V Legislatura",
-    },
-  });
+  // Agenda futura vem do sync de notícias (extract-agenda). Sem seed histórico
+  // para não aparecer como «próxima sessão».
 
   const glossary = [
     {
